@@ -101,9 +101,10 @@ resource "aws_launch_template" "web" {
   }
 }
 resource "aws_autoscaling_group" "web" {
-  name                      = local.name
+  name_prefix               = "${local.name}-"
   min_size                  = 2
   desired_capacity          = 2
+  min_elb_capacity          = 2
   max_size                  = 3
   vpc_zone_identifier       = var.subnet_ids
   health_check_type         = "ELB"
@@ -114,12 +115,11 @@ resource "aws_autoscaling_group" "web" {
     id      = aws_launch_template.web.id
     version = aws_launch_template.web.latest_version
   }
-  instance_refresh {
-    strategy = "Rolling"
-    preferences {
-      min_healthy_percentage = 50
-      instance_warmup        = 60
-    }
+  # Le Learner Lab refuse StartInstanceRefresh. Garder l'ancien groupe
+  # pendant la mise en service du nouveau, avec le même groupe cible.
+  lifecycle {
+    create_before_destroy = true
+    replace_triggered_by  = [aws_launch_template.web.latest_version]
   }
   tag {
     key                 = "Name"
